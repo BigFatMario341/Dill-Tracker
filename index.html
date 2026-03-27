@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dills Tracker</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 10px;
+            background-color: #f9f9f9;
+            font-size: 16px;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin: 15px 0;
+        }
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        input {
+            flex: 1;
+            min-width: 140px;
+            padding: 12px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+        }
+        button {
+            padding: 12px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            min-height: 48px;
+        }
+        #addBtn {
+            background-color: #4CAF50;
+            color: white;
+            flex: 1;
+        }
+        #cancelBtn {
+            background-color: #666;
+            color: white;
+            display: none;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 15px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #4CAF50;
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .action-btn {
+            padding: 8px 12px;
+            font-size: 14px;
+            min-width: 60px;
+        }
+        .edit-btn {
+            background-color: #2196F3;
+            color: white;
+        }
+        .delete-btn {
+            background-color: #f44336;
+            color: white;
+        }
+        .totals {
+            margin-top: 25px;
+            padding: 18px;
+            background-color: #e8f5e9;
+            border-radius: 10px;
+            font-size: 17px;
+            line-height: 1.9;
+        }
+        .totals strong {
+            color: #2e7d32;
+        }
+        .table-wrapper {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        @media (max-width: 600px) {
+            .form-group {
+                flex-direction: column;
+            }
+            input {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🍖 Dills Tracker</h1>
+        
+        <h2 id="formTitle">Add New Dill</h2>
+        
+        <div class="form-group">
+            <input type="text" id="name" placeholder="Dill Name/Model" />
+            <input type="number" id="sold" placeholder="Number Sold" min="0" />
+            <input type="number" id="askPrice" placeholder="Asking Price ($)" step="0.01" />
+            <input type="number" id="partCost" placeholder="Part Cost per Unit ($)" step="0.01" />
+            <input type="number" id="soldPrice" placeholder="Sold Price ($)" step="0.01" />
+        </div>
+        
+        <div style="display: flex; gap: 10px;">
+            <button id="addBtn" onclick="saveDill()">Add Dill</button>
+            <button id="cancelBtn" onclick="cancelEdit()">Cancel</button>
+        </div>
+
+        <div class="table-wrapper">
+            <table id="dillsTable">
+                <thead>
+                    <tr>
+                        <th>Dill</th>
+                        <th>Sold</th>
+                        <th>Asking</th>
+                        <th>Part Cost</th>
+                        <th>Sold Price</th>
+                        <th>Total Asking</th>
+                        <th>Total Parts</th>
+                        <th>Revenue</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+
+        <div class="totals" id="totals">
+            <strong>Overall Totals:</strong><br>
+            Total Dills Sold: <span id="totalSold">0</span><br>
+            Total Asking Value: $<span id="totalAsking">0.00</span><br>
+            Total Part Cost: $<span id="totalPartCost">0.00</span><br>
+            Total Revenue: $<span id="totalRevenue">0.00</span><br>
+            <strong>Net Profit: $<span id="netProfit">0.00</span></strong>
+        </div>
+    </div>
+
+    <script>
+        let dills = JSON.parse(localStorage.getItem('dills')) || [];
+        let editingIndex = -1;
+
+        function saveToLocalStorage() {
+            localStorage.setItem('dills', JSON.stringify(dills));
+        }
+
+        function calculateRowTotals(dill) {
+            const totalAsking = (dill.sold * dill.askPrice).toFixed(2);
+            const totalPartCost = (dill.sold * dill.partCost).toFixed(2);
+            const totalRevenue = (dill.sold * dill.soldPrice).toFixed(2);
+            return { totalAsking, totalPartCost, totalRevenue };
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            let overallSold = 0;
+            let overallAsking = 0;
+            let overallPartCost = 0;
+            let overallRevenue = 0;
+
+            dills.forEach((dill, index) => {
+                const totals = calculateRowTotals(dill);
+
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${dill.name}</td>
+                    <td>${dill.sold}</td>
+                    <td>$${parseFloat(dill.askPrice).toFixed(2)}</td>
+                    <td>$${parseFloat(dill.partCost).toFixed(2)}</td>
+                    <td>$${parseFloat(dill.soldPrice).toFixed(2)}</td>
+                    <td>$${totals.totalAsking}</td>
+                    <td>$${totals.totalPartCost}</td>
+                    <td>$${totals.totalRevenue}</td>
+                    <td class="actions">
+                        <button class="action-btn edit-btn" onclick="editDill(${index})">Edit</button>
+                        <button class="action-btn delete-btn" onclick="deleteDill(${index})">Delete</button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+
+                overallSold += parseInt(dill.sold) || 0;
+                overallAsking += parseFloat(totals.totalAsking) || 0;
+                overallPartCost += parseFloat(totals.totalPartCost) || 0;
+                overallRevenue += parseFloat(totals.totalRevenue) || 0;
+            });
+
+            // FIXED: Net Profit = Revenue - Part Cost only
+            const netProfit = overallRevenue - overallPartCost;
+
+            document.getElementById('totalSold').textContent = overallSold;
+            document.getElementById('totalAsking').textContent = overallAsking.toFixed(2);
+            document.getElementById('totalPartCost').textContent = overallPartCost.toFixed(2);
+            document.getElementById('totalRevenue').textContent = overallRevenue.toFixed(2);
+            document.getElementById('netProfit').textContent = netProfit.toFixed(2);
+        }
+
+        function saveDill() {
+            const name = document.getElementById('name').value.trim();
+            const sold = parseInt(document.getElementById('sold').value) || 0;
+            const askPrice = parseFloat(document.getElementById('askPrice').value) || 0;
+            const partCost = parseFloat(document.getElementById('partCost').value) || 0;
+            const soldPrice = parseFloat(document.getElementById('soldPrice').value) || 0;
+
+            if (!name) {
+                alert("Please enter a Dill name!");
+                return;
+            }
+
+            if (editingIndex >= 0) {
+                dills[editingIndex] = { name, sold, askPrice, partCost, soldPrice };
+                editingIndex = -1;
+                document.getElementById('formTitle').textContent = "Add New Dill";
+                document.getElementById('addBtn').textContent = "Add Dill";
+                document.getElementById('cancelBtn').style.display = "none";
+            } else {
+                dills.push({ name, sold, askPrice, partCost, soldPrice });
+            }
+
+            clearForm();
+            saveToLocalStorage();
+            renderTable();
+        }
+
+        function editDill(index) {
+            const dill = dills[index];
+            document.getElementById('name').value = dill.name;
+            document.getElementById('sold').value = dill.sold;
+            document.getElementById('askPrice').value = dill.askPrice;
+            document.getElementById('partCost').value = dill.partCost;
+            document.getElementById('soldPrice').value = dill.soldPrice;
+
+            editingIndex = index;
+            document.getElementById('formTitle').textContent = "Editing Dill";
+            document.getElementById('addBtn').textContent = "Save Changes";
+            document.getElementById('cancelBtn').style.display = "inline-block";
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelEdit() {
+            editingIndex = -1;
+            clearForm();
+            document.getElementById('formTitle').textContent = "Add New Dill";
+            document.getElementById('addBtn').textContent = "Add Dill";
+            document.getElementById('cancelBtn').style.display = "none";
+        }
+
+        function clearForm() {
+            document.getElementById('name').value = '';
+            document.getElementById('sold').value = '';
+            document.getElementById('askPrice').value = '';
+            document.getElementById('partCost').value = '';
+            document.getElementById('soldPrice').value = '';
+        }
+
+        function deleteDill(index) {
+            if (confirm("Delete this dill entry?")) {
+                dills.splice(index, 1);
+                if (editingIndex === index) cancelEdit();
+                else if (editingIndex > index) editingIndex--;
+                saveToLocalStorage();
+                renderTable();
+            }
+        }
+
+        // Load when page opens
+        window.onload = renderTable;
+    </script>
+</body>
+</html>
